@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chainmail Finder - Find Chainmail Near You</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Jacquard+24&family=Roboto+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="style.css">
+
+  </head>
+<body>
+  <!-- ========== LOADING SCREEN ========== -->
+  <!--
+    To customize:
+    - Replace wordmark: Change src in .loader-wordmark img
+    - Replace 3D model: Update path in loader.js (HELMET_MODEL_PATH)
+    - Adjust colors: Modify CSS variables in style.css
+  -->
+  <div id="loader" class="loader">
+    <div class="loader-content">
+      <!-- Wordmark PNG -->
+      <div class="loader-wordmark">
+        <img src="wordmark.png" alt="Chainmail Finder">
+      </div>
+
+      <!-- Three.js 3D Helmet Container -->
+      <div class="loader-helmet-container" id="helmet-container">
+        <canvas id="helmet-canvas"></canvas>
+      </div>
+
+      <!-- Loading Text & Progress Bar -->
+      <div class="loader-progress-container">
+        <span class="loader-text">Loading...</span>
+        <div class="loader-progress-bar">
+          <div class="loader-progress-fill" id="loader-progress"></div>
+        </div>
+        <span class="loader-percentage" id="loader-percentage">0%</span>
+      </div>
+    </div>
+  </div>
+  <!-- ========== END LOADING SCREEN ========== -->
+  <!-- Wordmark Logo -->
+  <header>
+    <img src="wordmark.png" alt="Chainmail Finder" class="wordmark">
+  </header>
+
+  <main>
+    <!-- Above Section - Distance & Controls -->
+    <div class="above-section">
+      <!-- Top Row: Distance + Stats -->
+      <div class="above-top-row">
+        <div id="nearest-banner" class="nearest-banner">
+          <div class="banner-loading">
+            <span class="pulse-dot"></span>
+            Detecting your location...
+          </div>
+        </div>
+
+        <div class="stats-box">
+          <div class="stat">
+            <span class="stat-value" id="stat-50mi">0</span>
+            <span class="stat-label">within 50mi</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value" id="stat-100mi">0</span>
+            <span class="stat-label">within 100mi</span>
+          </div>
+          <div class="stat">
+            <span class="stat-value" id="stat-total">200</span>
+            <span class="stat-label">across sites</span>
+          </div>
+          <button id="view-details-btn" class="btn-view-details">View<br>Details</button>
+        </div>
+      </div>
+
+      <!-- Bottom Row: Update Location + Filters -->
+      <div class="above-bottom-row">
+        <button id="locate-btn" class="btn-update-location">
+          <span class="icon">&#128205;</span> Update Location
+        </button>
+
+        <div class="filter-group">
+          <label>Type</label>
+          <select id="type-filter">
+            <option value="all">All Types</option>
+            <option value="museum">Museums</option>
+            <option value="shop">Specialty Shops</option>
+            <option value="costume">Costume Stores</option>
+            <option value="fair">Renaissance Fairs</option>
+            <option value="historic">Historic Sites (Inaccessible)</option>
+            <option value="battlefield">Battlefields (Buried)</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label>Quality (Battle-Ready)</label>
+          <select id="quality-filter">
+            <option value="0">Any Quality</option>
+            <option value="5">5 Stars - Museum/Battle Grade</option>
+            <option value="4">4+ Stars - High Quality</option>
+            <option value="3">3+ Stars - Good Quality</option>
+            <option value="2">2+ Stars - Costume Grade</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label>Difficulty to Attain</label>
+          <select id="difficulty-filter">
+            <option value="all">Any Difficulty</option>
+            <option value="Easy">Easy - Walk-in Purchase</option>
+            <option value="Medium">Medium - May Require Planning</option>
+            <option value="Hard">Hard - Special Access Needed</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Scroll Container -->
+    <div class="scroll-container">
+      <div class="scroll-content">
+        <!-- Content Area -->
+        <div class="content-wrapper">
+          <div id="map"></div>
+
+          <div class="sidebar-wrapper">
+            <button id="submit-btn" class="btn btn-red submit-btn">
+              +Submit New Location
+            </button>
+            <div class="sidebar">
+            <div id="location-info">
+              <h2>Welcome, Chainmail Seeker!</h2>
+              <p>Click "Update Location" to locate chainmail near your current location, or browse the map to explore chainmail worldwide.</p>
+              <div class="legend">
+                <h3>Map Legend</h3>
+                <div class="legend-item">
+                  <span class="marker-icon museum"></span> Museum
+                </div>
+                <div class="legend-item">
+                  <span class="marker-icon shop"></span> Specialty Shop
+                </div>
+                <div class="legend-item">
+                  <span class="marker-icon costume"></span> Costume Store
+                </div>
+                <div class="legend-item">
+                  <span class="marker-icon fair"></span> Renaissance Fair
+                </div>
+                <div class="legend-item">
+                  <span class="marker-icon historic"></span> Historic (Inaccessible)
+                </div>
+                <div class="legend-item">
+                  <span class="marker-icon battlefield"></span> Battlefield (Buried)
+                </div>
+              </div>
+            </div>
+
+            <div id="results-list" class="hidden">
+              <h2>Nearby Chainmail (<span id="results-count">0</span>)</h2>
+              <div id="results-container"></div>
+            </div>
+          </div>
+
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Detail Modal -->
+  <div id="detail-modal" class="modal hidden">
+    <div class="modal-content">
+      <button class="close-btn">&times;</button>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Submit Modal -->
+  <div id="submit-modal" class="modal hidden">
+    <div class="modal-content">
+      <button class="close-btn">&times;</button>
+      <h2>Submit New Chainmail Location</h2>
+      <form id="submit-form">
+        <div class="form-group">
+          <label for="submit-name">Location Name *</label>
+          <input type="text" id="submit-name" required placeholder="e.g., Bob's Medieval Armor Shop">
+        </div>
+
+        <div class="form-group">
+          <label for="submit-type">Type *</label>
+          <select id="submit-type" required>
+            <option value="">Select type...</option>
+            <option value="museum">Museum</option>
+            <option value="shop">Specialty Shop</option>
+            <option value="costume">Costume Store</option>
+            <option value="fair">Renaissance Fair</option>
+            <option value="historic">Historic Site (Inaccessible)</option>
+            <option value="battlefield">Battlefield (Buried)</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="submit-address">Address *</label>
+          <input type="text" id="submit-address" required placeholder="123 Main St, City, State ZIP">
+        </div>
+
+        <div class="form-group">
+          <label for="submit-quality">Quality (1-5 stars) *</label>
+          <select id="submit-quality" required>
+            <option value="">Select quality...</option>
+            <option value="1">1 - Basic costume/decoration</option>
+            <option value="2">2 - Costume grade</option>
+            <option value="3">3 - Good reenactment quality</option>
+            <option value="4">4 - High quality/functional</option>
+            <option value="5">5 - Museum/battle grade</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="submit-difficulty">Difficulty to Attain *</label>
+          <select id="submit-difficulty" required>
+            <option value="">Select difficulty...</option>
+            <option value="Easy">Easy - Walk-in purchase/free viewing</option>
+            <option value="Medium">Medium - May require planning/tickets</option>
+            <option value="Hard">Hard - Special permission required</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="submit-description">Description *</label>
+          <textarea id="submit-description" required placeholder="Describe the chainmail available here..."></textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="submit-website">Website (optional)</label>
+          <input type="url" id="submit-website" placeholder="https://...">
+        </div>
+
+        <div class="form-group">
+          <label for="submit-email">Your Email *</label>
+          <input type="email" id="submit-email" required placeholder="For verification purposes">
+        </div>
+
+        <button type="submit" class="btn btn-red">Submit for Review</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Three.js Libraries -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <!-- Three.js Loader -->
+  <script src="loader.js"></script>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
